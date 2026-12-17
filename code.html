@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Umstieg. — Park & Rail Bayern</title>
+
+  <!-- Moderne Schriftarten -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet CSS (für interaktive Karte) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <style>
+    :root {
+      --bg-page: #FAF9F6;
+      --bg-card: #F0EEE6;
+      --bg-white: #FFFFFF;
+      --ink: #1A1A1A;
+      --ink-muted: #66635B;
+      --border: #E2DFD5;
+      --accent: #1B4332;
+      --accent-hover: #143225;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-pill: 999px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--ink);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Navigation */
+    header {
+      background: var(--bg-white);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    .logo {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 700;
+      font-size: 1.35rem;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .logo span {
+      color: var(--accent);
+    }
+
+    nav {
+      display: flex;
+      gap: 24px;
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+    }
+
+    nav a {
+      text-decoration: none;
+      color: inherit;
+      font-weight: 500;
+      transition: color 0.15s ease;
+    }
+
+    nav a:hover {
+      color: var(--ink);
+    }
+
+    /* Horizontale Suchleiste (Stil Bild 1) */
+    .search-section {
+      background: var(--bg-white);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 32px;
+    }
+
+    .search-bar {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 0.9fr auto;
+      gap: 12px;
+      align-items: center;
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 10px 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      padding: 4px 12px;
+      border-right: 1px solid var(--border);
+      position: relative;
+    }
+
+    .field:last-of-type {
+      border-right: none;
+    }
+
+    .field label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: var(--ink);
+      outline: none;
+    }
+
+    .locate-btn {
+      background: var(--bg-white);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .locate-btn:hover {
+      background: var(--bg-card);
+      border-color: var(--ink);
+    }
+
+    .search-btn {
+      background: var(--ink);
+      color: var(--bg-white);
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 14px 26px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .search-btn:hover {
+      background: #000000;
+    }
+
+    .status-msg {
+      max-width: 1400px;
+      margin: 8px auto 0;
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      min-height: 18px;
+    }
+
+    /* Split-Screen Hauptbereich (Stil Bild 2) */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+      min-height: calc(100vh - 180px);
+    }
+
+    /* Linke Spalte: Karte */
+    .map-pane {
+      position: relative;
+      background: #EAE8E0;
+      border-right: 1px solid var(--border);
+      min-height: 540px;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      min-height: 540px;
+      z-index: 1;
+      filter: grayscale(85%) sepia(12%) contrast(96%);
+    }
+
+    /* Fallback-Karte falls externe Tiles blockiert werden */
+    .map-fallback {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 20% 30%, rgba(255,255,255,0.45), transparent 55%),
+        linear-gradient(to right, rgba(0,0,0,0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0,0,0,0.03) 1px, transparent 1px),
+        #EAE8E0;
+      background-size: 100% 100%, 40px 40px, 40px 40px, 100% 100%;
+      z-index: 2;
+      padding: 24px;
+    }
+
+    .map-fallback.active {
+      display: block;
+    }
+
+    .fallback-badge {
+      display: inline-block;
+      background: var(--bg-white);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+
+    .fallback-pin {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: var(--ink);
+      color: var(--bg-white);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.18);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .fallback-pin:hover,
+    .fallback-pin.active {
+      background: var(--accent);
+      transform: translate(-50%, -110%) scale(1.06);
+    }
+
+    /* Rechte Spalte: Ergebnis-Liste */
+    .results-pane {
+      background: var(--bg-page);
+      padding: 36px 40px;
+      overflow-y: auto;
+    }
+
+    .results-eyebrow {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ink);
+      display: inline-block;
+    }
+
+    .results-title {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 2.2rem;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      margin-bottom: 6px;
+    }
+
+    .results-subtitle {
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+      margin-bottom: 24px;
+    }
+
+    .duration-pills {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: transparent;
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: var(--radius-pill);
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pill.active,
+    .pill:hover {
+      background: var(--ink);
+      color: var(--bg-white);
+      border-color: var(--ink);
+    }
+
+    .hub-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      margin-bottom: 16px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .hub-card:hover,
+    .hub-card.selected {
+      border-color: var(--ink);
+      background: #ECE9DF;
+    }
+
+    .hub-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 16px;
+    }
+
+    .hub-name {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 1.12rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .best-tag {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: var(--accent);
+      color: #fff;
+      padding: 3px 8px;
+      border-radius: var(--radius-pill);
+    }
+
+    .total-time {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--ink);
+      text-align: right;
+    }
+
+    .total-time small {
+      display: block;
+      font-weight: 400;
+      font-size: 0.75rem;
+      color: var(--ink-muted);
+    }
+
+    /* Info-Zeilen mit runden Badges (wie P / E / A im Vorbild) */
+    .info-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .info-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.88rem;
+    }
+
+    .circle-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1px solid #C8C4B8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--bg-white);
+      flex-shrink: 0;
+    }
+
+    .tags {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .tag {
+      font-size: 0.72rem;
+      background: rgba(255,255,255,0.65);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      color: var(--ink-muted);
+    }
+
+    /* 2-Stufen Conversion: Parkhaus-Fokus (hohe Marge) */
+    .cta-row {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #FFFFFF;
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      text-align: center;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--ink);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      text-align: center;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(0,0,0,0.05);
+    }
+
+    .trust-note {
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+      margin-top: 8px;
+    }
+
+    /* Custom Map Marker */
+    .custom-pin {
+      width: 32px;
+      height: 32px;
+      background: #1A1A1A;
+      color: #FFFFFF;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.28);
+      border: 2px solid #FFFFFF;
+    }
+
+    .custom-pin span {
+      transform: rotate(45deg);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .custom-pin.active {
+      background: var(--accent);
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .search-bar {
+        grid-template-columns: 1fr;
+      }
+      .field {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 8px 4px;
+      }
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .map-pane {
+        min-height: 320px;
+      }
+      #map {
+        min-height: 320px;
+      }
+      .results-pane {
+        padding: 24px 20px;
+      }
+      .cta-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <a href="#" class="logo">Umstieg<span>.</span></a>
+    <nav>
+      <a href="#workspace">Routenplaner</a>
+      <a href="#workspace">Parkhäuser Bayern</a>
+      <a href="#workspace">Für Partner</a>
+    </nav>
+  </header>
+
+  <!-- Schlanke horizontale Suchleiste -->
+  <section class="search-section">
+    <div class="search-bar">
+      <div class="field">
+        <label for="originInput">Startort (Bayern / Franken)</label>
+        <div class="input-row">
+          <input type="text" id="originInput" value="Eckental" placeholder="Ort oder Adresse eingeben..." list="bavariaCities" />
+          <button type="button" class="locate-btn" id="locateBtn">Mein Standort</button>
+        </div>
+        <datalist id="bavariaCities">
+          <option value="Eckental"></option>
+          <option value="Pfaffenhofen an der Ilm"></option>
+          <option value="Forchheim"></option>
+          <option value="Neumarkt in der Oberpfalz"></option>
+          <option value="Schwandorf"></option>
+          <option value="Landshut"></option>
+          <option value="Ansbach"></option>
+          <option value="Coburg"></option>
+        </datalist>
+      </div>
+
+      <div class="field">
+        <label for="destSelect">Fernziel</label>
+        <select id="destSelect">
+          <option value="amsterdam" selected>Amsterdam Centraal</option>
+          <option value="berlin">Berlin Hbf</option>
+          <option value="hamburg">Hamburg Hbf</option>
+          <option value="wien">Wien Hbf</option>
+          <option value="zuerich">Zürich HB</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="bufferSelect">Puffer fürs Parken</label>
+        <select id="bufferSelect">
+          <option value="10">10 Min. (Knapp)</option>
+          <option value="15" selected>15 Min. (Empfohlen)</option>
+          <option value="25">25 Min. (Entspannt)</option>
+        </select>
+      </div>
+
+      <button type="button" class="search-btn" id="searchBtn">Verbindung finden</button>
+    </div>
+    <div class="status-msg" id="statusMsg"></div>
+  </section>
+
+  <!-- Split-Screen Workspace -->
+  <main class="workspace" id="workspace">
+    <div class="map-pane">
+      <div id="map"></div>
+      <div class="map-fallback" id="mapFallback">
+        <span class="fallback-badge">Übersichtskarte Bayern (Offline-Ansicht)</span>
+      </div>
+    </div>
+
+    <div class="results-pane">
+      <div class="results-eyebrow">
+        <span class="dot"></span>
+        <span>Park & Rail Knotenpunkte</span>
+      </div>
+      <h1 class="results-title" id="resultsTitle">Bayern → Amsterdam</h1>
+      <p class="results-subtitle" id="resultsSubtitle">Beste Kombinationen aus Auto-Anfahrt, Parkhaus und Fernzug.</p>
+
+      <!-- Reisedauer-Schalter (hebt Parkkosten-Ersparnis & Marge hervor) -->
+      <div class="duration-pills" id="durationPills">
+        <button class="pill" data-days="1">1 Tag</button>
+        <button class="pill" data-days="3">Wochenende (3 Tage)</button>
+        <button class="pill active" data-days="5">5 Tage</button>
+        <button class="pill" data-days="7">1 Woche</button>
+      </div>
+
+      <div id="resultsList"></div>
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // Bayerische ICE/IC-Knotenpunkte (Stammdaten & Parkhaus-Infos)
+    const HUBS = [
+      {
+        id: 'nuernberg',
+        name: 'Nürnberg Hbf',
+        lat: 49.4456,
+        lng: 11.0828,
+        garage: 'DB BahnPark Parkhaus Nelson-Mandela-Platz',
+        pricePerDay: 9,
+        walkMin: 3,
+        tags: ['Videoüberwacht', 'E-Ladesäulen', 'Überdacht'],
+        parkUrl: 'https://www.parkvia.com/de-DE/bahnhofsparkplatz/nuernberg',
+        ticketUrl: 'https://www.thetrainline.com/de',
+        trainHours: { amsterdam: 6.2, berlin: 3.1, hamburg: 4.5, wien: 4.1, zuerich: 4.4 }
+      },
+      {
+        id: 'erlangen',
+        name: 'Erlangen Bf',
+        lat: 49.5960,
+        lng: 11.0017,
+        garage: 'Parkhaus Bahnhof Erlangen (P+R)',
+        pricePerDay: 6,
+        walkMin: 2,
+        tags: ['Günstiger Tarif', '24/7 geöffnet', 'Überdacht'],
+        parkUrl: 'https://www.parkster.com/de/',
+        ticketUrl: 'https://www.thetrainline.com/de',
+        trainHours: { amsterdam: 6.5, berlin: 2.9, hamburg: 4.3, wien: 4.4, zuerich: 4.7 }
+      },
+      {
+        id: 'bamberg',
+        name: 'Bamberg Bf',
+        lat: 49.9006,
+        lng: 10.8994,
+        garage: 'Parkhaus Brennerstraße am Bahnhof',
+        pricePerDay: 7,
+        walkMin: 2,
+        tags: ['Videoüberwacht', 'Überdacht'],
+        parkUrl: 'https://www.parkvia.com/de-DE/',
+        ticketUrl: 'https://www.thetrainline.com/de',
+        trainHours: { amsterdam: 6.1, berlin: 2.5, hamburg: 3.9, wien: 4.8, zuerich: 5.0 }
+      },
+      {
+        id: 'ingolstadt',
+        name: 'Ingolstadt Hbf',
+        lat: 48.7445,
+        lng: 11.4375,
+        garage: 'Parkhaus Hauptbahnhof Süd',
+        pricePerDay: 8,
+        walkMin: 3,
+        tags: ['E-Ladesäulen', '24/7 geöffnet', 'Überdacht'],
+        parkUrl: 'https://www.parkvia.com/de-DE/',
+        ticketUrl: 'https://www.thetrainline.com/de',
+        trainHours: { amsterdam: 7.0, berlin: 3.6, hamburg: 5.0, wien: 3.8, zuerich: 4.1 }
+      },
+      {
+        id: 'regensburg',
+        name: 'Regensburg Hbf',
+        lat: 49.0117,
+        lng: 12.0996,
+        garage: 'Parkhaus Regensburg Arcaden / Hbf',
+        pricePerDay: 7,
+        walkMin: 4,
+        tags: ['Videoüberwacht', 'E-Ladesäulen'],
+        parkUrl: 'https://www.parkvia.com/de-DE/',
+        ticketUrl: 'https://www.thetrainline.com/de',
+        trainHours: { amsterdam: 7.1, berlin: 4.1, hamburg: 5.4, wien: 3.3, zuerich: 4.9 }
+      }
+    ];
+
+    const ORIGINS = {
+      'eckental': { lat: 49.5742, lng: 11.2242, label: 'Eckental' },
+      'pfaffenhofen an der ilm': { lat: 48.5300, lng: 11.5050, label: 'Pfaffenhofen' },
+      'forchheim': { lat: 49.7197, lng: 11.0581, label: 'Forchheim' },
+      'neumarkt in der oberpfalz': { lat: 49.2800, lng: 11.4600, label: 'Neumarkt' },
+      'schwandorf': { lat: 49.3270, lng: 12.1110, label: 'Schwandorf' },
+      'landshut': { lat: 48.5442, lng: 12.1469, label: 'Landshut' },
+      'ansbach': { lat: 49.3007, lng: 10.5718, label: 'Ansbach' },
+      'coburg': { lat: 50.2585, lng: 10.9645, label: 'Coburg' }
+    };
+
+    const DEST_LABELS = {
+      amsterdam: 'Amsterdam',
+      berlin: 'Berlin',
+      hamburg: 'Hamburg',
+      wien: 'Wien',
+      zuerich: 'Zürich'
+    };
+
+    let selectedDays = 5;
+    let selectedHubId = 'nuernberg';
+    let currentOrigin = ORIGINS['eckental'];
+    let map = null;
+    let markers = {};
+
+    // Distanz-Schätzung (Haversine km -> ca. Auto-Minuten)
+    function estimateDriveMinutes(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLng / 2) ** 2;
+      const km = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 1.28;
+      return Math.max(12, Math.round((km / 68) * 60));
+    }
+
+    function formatMinutes(totalMin) {
+      const h = Math.floor(totalMin / 60);
+      const m = totalMin % 60;
+      return `${h} Std. ${m.toString().padStart(2, '0')} Min.`;
+    }
+
+    // Karte initialisieren (mit automatischem Fallback)
+    function initMap() {
+      const fallbackEl = document.getElementById('mapFallback');
+      try {
+        if (typeof L === 'undefined') throw new Error('Leaflet nicht geladen');
+        map = L.map('map', { zoomControl: true }).setView([49.35, 11.25], 8);
+        const tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; OpenStreetMap &copy; CARTO',
+          maxZoom: 18
+        }).addTo(map);
+
+        tileLayer.on('tileerror', () => {
+          fallbackEl.classList.add('active');
+        });
+
+        HUBS.forEach((hub) => {
+          const icon = L.divIcon({
+            className: '',
+            html: `<div class="custom-pin ${hub.id === selectedHubId ? 'active' : ''}" id="pin-${hub.id}"><span>P</span></div>`,
+            iconSize: [32, 32],
+            iconAnchor: [16, 32]
+          });
+          const marker = L.marker([hub.lat, hub.lng], { icon }).addTo(map);
+          marker.on('click', () => {
+            selectedHubId = hub.id;
+            renderResults();
+          });
+          markers[hub.id] = marker;
+        });
+
+        setTimeout(() => map.invalidateSize(), 250);
+      } catch (e) {
+        fallbackEl.classList.add('active');
+      }
+
+      // Fallback-Pins positionieren
+      const fallbackCoords = {
+        bamberg: { left: '38%', top: '26%' },
+        erlangen: { left: '43%', top: '42%' },
+        nuernberg: { left: '47%', top: '50%' },
+        regensburg: { left: '72%', top: '65%' },
+        ingolstadt: { left: '53%', top: '76%' }
+      };
+      HUBS.forEach((hub) => {
+        const pin = document.createElement('button');
+        pin.type = 'button';
+        pin.className = `fallback-pin ${hub.id === selectedHubId ? 'active' : ''}`;
+        pin.id = `fb-pin-${hub.id}`;
+        pin.style.left = fallbackCoords[hub.id].left;
+        pin.style.top = fallbackCoords[hub.id].top;
+        pin.textContent = `P · ${hub.name.replace(' Hbf', '').replace(' Bf', '')}`;
+        pin.onclick = () => {
+          selectedHubId = hub.id;
+          renderResults();
+        };
+        fallbackEl.appendChild(pin);
+      });
+    }
+
+    function renderResults() {
+      const destKey = document.getElementById('destSelect').value;
+      const bufferMin = parseInt(document.getElementById('bufferSelect').value, 10);
+      const listEl = document.getElementById('resultsList');
+
+      document.getElementById('resultsTitle').textContent = `${currentOrigin.label} → ${DEST_LABELS[destKey]}`;
+
+      const ranked = HUBS.map((hub) => {
+        const driveMin = estimateDriveMinutes(currentOrigin.lat, currentOrigin.lng, hub.lat, hub.lng);
+        const trainMin = Math.round(hub.trainHours[destKey] * 60);
+        const totalMin = driveMin + bufferMin + trainMin;
+        const parkTotal = hub.pricePerDay * selectedDays;
+        return { ...hub, driveMin, trainMin, totalMin, parkTotal };
+      }).sort((a, b) => a.totalMin - b.totalMin);
+
+      if (!ranked.some((h) => h.id === selectedHubId)) {
+        selectedHubId = ranked[0].id;
+      }
+
+      listEl.innerHTML = ranked.map((hub, idx) => `
+        <article class="hub-card ${hub.id === selectedHubId ? 'selected' : ''}" data-id="${hub.id}">
+          <div class="hub-header">
+            <div class="hub-name">
+              ${hub.name}
+              ${idx === 0 ? '<span class="best-tag">Schnellste Kombi</span>' : ''}
+            </div>
+            <div class="total-time">
+              ${formatMinutes(hub.totalMin)}
+              <small>inkl. ${bufferMin} Min. Puffer</small>
+            </div>
+          </div>
+
+          <div class="info-list">
+            <div class="info-row">
+              <span class="circle-badge">P</span>
+              <span><strong>${hub.parkTotal} € gesamt</strong> (${selectedDays} ${selectedDays === 1 ? 'Tag' : 'Tage'} · ${hub.pricePerDay} €/Tag) — ${hub.garage}</span>
+            </div>
+            <div class="info-row">
+              <span class="circle-badge">A</span>
+              <span>Auto-Anfahrt ab ${currentOrigin.label}: <strong>ca. ${hub.driveMin} Min.</strong> (${hub.walkMin} Min. Fußweg zum Gleis)</span>
+            </div>
+            <div class="info-row">
+              <span class="circle-badge">Z</span>
+              <span>Fernzug nach ${DEST_LABELS[destKey]}: <strong>ca. ${formatMinutes(hub.trainMin)}</strong></span>
+            </div>
+          </div>
+
+          <div class="tags">
+            ${hub.tags.map((t) => `<span class="tag">${t}</span>`).join('')}
+          </div>
+
+          <div class="cta-row">
+            <a href="${hub.parkUrl}" target="_blank" rel="noopener" class="btn-primary">
+              Parkplatz reservieren (${hub.parkTotal} €)
+            </a>
+            <a href="${hub.ticketUrl}" target="_blank" rel="noopener" class="btn-secondary">
+              Zugticket prüfen
+            </a>
+          </div>
+          <div class="trust-note">Kostenlos stornierbar · Garantierter Stellplatz direkt am Bahnhof</div>
+        </article>
+      `).join('');
+
+      document.querySelectorAll('.hub-card').forEach((card) => {
+        card.addEventListener('click', (e) => {
+          if (e.target.tagName === 'A') return;
+          selectedHubId = card.dataset.id;
+          renderResults();
+          if (map && markers[selectedHubId]) {
+            const hub = HUBS.find((h) => h.id === selectedHubId);
+            map.panTo([hub.lat, hub.lng], { animate: true });
+          }
+        });
+      });
+
+      HUBS.forEach((h) => {
+        const pinEl = document.getElementById(`pin-${h.id}`);
+        if (pinEl) pinEl.classList.toggle('active', h.id === selectedHubId);
+        const fbPinEl = document.getElementById(`fb-pin-${h.id}`);
+        if (fbPinEl) fbPinEl.classList.toggle('active', h.id === selectedHubId);
+      });
+    }
+
+    // Event-Listener: Suche
+    document.getElementById('searchBtn').addEventListener('click', () => {
+      const val = document.getElementById('originInput').value.trim().toLowerCase();
+      const statusEl = document.getElementById('statusMsg');
+      if (ORIGINS[val]) {
+        currentOrigin = ORIGINS[val];
+        statusEl.textContent = '';
+      } else if (val.length > 0) {
+        currentOrigin = { lat: 49.45, lng: 11.15, label: document.getElementById('originInput').value.trim() };
+        statusEl.textContent = 'Hinweis: Für unbekannte Orte wird aktuell ein Näherungswert für Nordbayern genutzt.';
+      }
+      renderResults();
+    });
+
+    // Event-Listener: Reisedauer-Pills
+    document.querySelectorAll('#durationPills .pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('#durationPills .pill').forEach((p) => p.classList.remove('active'));
+        pill.classList.add('active');
+        selectedDays = parseInt(pill.dataset.days, 10);
+        renderResults();
+      });
+    });
+
+    // Event-Listener: Mein Standort (GPS mit Fallback)
+    document.getElementById('locateBtn').addEventListener('click', () => {
+      const btn = document.getElementById('locateBtn');
+      const statusEl = document.getElementById('statusMsg');
+      btn.textContent = 'Suche...';
+
+      if (!navigator.geolocation) {
+        statusEl.textContent = 'Standortdienst im Browser nicht verfügbar. Bitte Ort manuell eingeben.';
+        btn.textContent = 'Mein Standort';
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          currentOrigin = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            label: 'Mein Standort'
+          };
+          document.getElementById('originInput').value = 'Mein Standort';
+          statusEl.textContent = 'Aktueller GPS-Standort übernommen.';
+          btn.textContent = 'Mein Standort';
+          if (map) map.setView([currentOrigin.lat, currentOrigin.lng], 9);
+          renderResults();
+        },
+        () => {
+          statusEl.textContent = 'GPS wurde blockiert oder ist in dieser Vorschau deaktiviert. Bitte Ort manuell eingeben (z. B. Eckental).';
+          btn.textContent = 'Mein Standort';
+        },
+        { timeout: 6000 }
+      );
+    });
+
+    initMap();
+    renderResults();
+  </script>
+</body>
+</html>
